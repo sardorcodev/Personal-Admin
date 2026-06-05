@@ -1,0 +1,17 @@
+{
+  "name": "@personal-admin/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@personal-admin/db": "workspace:*"
+  },
+  "scripts": {
+    "dev": "pnpm build && node --enable-source-maps dist/index.js",
+    "build": "tsc -p tsconfig.json",
+    "lint": "node -e \"console.log('API lint placeholder')\"",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"console.log('No API artifacts to clean')\""
+  }
+}

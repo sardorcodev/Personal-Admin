@@ -1,0 +1,16 @@
+{
+  "name": "@personal-admin/ai-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "node -e \"console.log('AI core lint placeholder')\"",
+    "test": "node -e \"console.log('AI core test placeholder')\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"console.log('Remove dist when generated')\""
+  }
+}

@@ -1,0 +1,427 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/client"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum WorkspaceRole {
+  OWNER  @map("owner")
+  ADMIN  @map("admin")
+  EDITOR @map("editor")
+  VIEWER @map("viewer")
+
+  @@map("workspace_role")
+}
+
+enum TaskStatus {
+  TODO        @map("todo")
+  IN_PROGRESS @map("in_progress")
+  COMPLETED   @map("completed")
+  CANCELLED   @map("cancelled")
+
+  @@map("task_status")
+}
+
+enum TaskPriority {
+  LOW    @map("low")
+  MEDIUM @map("medium")
+  HIGH   @map("high")
+  URGENT @map("urgent")
+
+  @@map("task_priority")
+}
+
+enum ReminderStatus {
+  SCHEDULED @map("scheduled")
+  SENT      @map("sent")
+  CANCELLED @map("cancelled")
+  FAILED    @map("failed")
+
+  @@map("reminder_status")
+}
+
+enum MemoryType {
+  PREFERENCE  @map("preference")
+  FACT        @map("fact")
+  CONTEXT     @map("context")
+  INSTRUCTION @map("instruction")
+
+  @@map("memory_type")
+}
+
+enum SensitivityLevel {
+  PUBLIC       @map("public")
+  INTERNAL     @map("internal")
+  CONFIDENTIAL @map("confidential")
+  RESTRICTED   @map("restricted")
+
+  @@map("sensitivity_level")
+}
+
+enum ActorType {
+  USER   @map("user")
+  SYSTEM @map("system")
+  AI     @map("ai")
+  WORKER @map("worker")
+
+  @@map("actor_type")
+}
+
+enum ProposedByType {
+  USER   @map("user")
+  SYSTEM @map("system")
+  AI     @map("ai")
+
+  @@map("proposed_by_type")
+}
+
+enum RiskLevel {
+  LOW      @map("low")
+  MEDIUM   @map("medium")
+  HIGH     @map("high")
+  CRITICAL @map("critical")
+
+  @@map("risk_level")
+}
+
+enum ActionProposalStatus {
+  DRAFT            @map("draft")
+  PENDING_APPROVAL @map("pending_approval")
+  APPROVED         @map("approved")
+  REJECTED         @map("rejected")
+  EXECUTING        @map("executing")
+  EXECUTED         @map("executed")
+  FAILED           @map("failed")
+  CANCELLED        @map("cancelled")
+
+  @@map("action_proposal_status")
+}
+
+enum IntegrationProvider {
+  TELEGRAM       @map("telegram")
+  OPENAI         @map("openai")
+  GMAIL          @map("gmail")
+  GOOGLE_CALENDAR @map("google_calendar")
+  CMS            @map("cms")
+  PAYMENT        @map("payment")
+  CUSTOM         @map("custom")
+
+  @@map("integration_provider")
+}
+
+enum IntegrationStatus {
+  PENDING  @map("pending")
+  ACTIVE   @map("active")
+  DISABLED @map("disabled")
+  ERROR    @map("error")
+  REVOKED  @map("revoked")
+
+  @@map("integration_status")
+}
+
+enum UsageEventType {
+  API_REQUEST      @map("api_request")
+  AI_REQUEST       @map("ai_request")
+  TELEGRAM_UPDATE  @map("telegram_update")
+  ACTION_PROPOSAL  @map("action_proposal")
+  ACTION_EXECUTION @map("action_execution")
+  STORAGE_BYTE     @map("storage_byte")
+
+  @@map("usage_event_type")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique @db.VarChar(320)
+  displayName  String?  @map("display_name") @db.VarChar(200)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  ownedWorkspaces       Workspace[]             @relation("WorkspaceOwner")
+  memberships           WorkspaceMembership[]
+  createdTasks          Task[]                  @relation("TaskCreator")
+  createdReminders      Reminder[]              @relation("ReminderCreator")
+  createdMemoryItems    MemoryItem[]            @relation("MemoryItemCreator")
+  proposedActions       ActionProposal[]        @relation("ProposalUser")
+  approvedActions       ActionProposal[]        @relation("ProposalApprover")
+  rejectedActions       ActionProposal[]        @relation("ProposalRejector")
+  auditEvents            AuditEvent[]            @relation("AuditActor")
+  usageEvents            UsageEvent[]
+  createdBotConnections TelegramBotConnection[] @relation("BotConnectionCreator")
+  createdIntegrations   IntegrationConnection[] @relation("IntegrationCreator")
+  externalIdentities    ExternalIdentity[]
+
+  @@map("users")
+}
+
+model ExternalIdentity {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  provider        String   @db.VarChar(50)
+  providerSubject String   @map("provider_subject") @db.VarChar(255)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSubject])
+  @@index([userId, provider])
+  @@map("external_identities")
+}
+
+model Workspace {
+  id               String   @id @default(uuid()) @db.Uuid
+  name             String   @db.VarChar(200)
+  slug             String   @unique @db.VarChar(100)
+  ownerUserId      String   @map("owner_user_id") @db.Uuid
+  executionEnabled Boolean  @default(false) @map("execution_enabled")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner                  User                    @relation("WorkspaceOwner", fields: [ownerUserId], references: [id], onDelete: Restrict)
+  memberships            WorkspaceMembership[]
+  telegramBotConnections TelegramBotConnection[]
+  telegramChats          TelegramChat[]
+  tasks                  Task[]
+  reminders              Reminder[]
+  memoryItems            MemoryItem[]
+  actionProposals        ActionProposal[]
+  auditEvents            AuditEvent[]
+  integrationConnections IntegrationConnection[]
+  usageEvents            UsageEvent[]
+
+  @@index([ownerUserId])
+  @@map("workspaces")
+}
+
+model WorkspaceMembership {
+  id          String        @id @default(uuid()) @db.Uuid
+  workspaceId String        @map("workspace_id") @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  role        WorkspaceRole
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@index([workspaceId, role])
+  @@map("workspace_memberships")
+}
+
+model TelegramBotConnection {
+  id                       String            @id @default(uuid()) @db.Uuid
+  workspaceId              String            @map("workspace_id") @db.Uuid
+  createdByUserId          String            @map("created_by_user_id") @db.Uuid
+  name                     String            @db.VarChar(200)
+  telegramBotId            String            @map("telegram_bot_id") @db.VarChar(32)
+  telegramUsername         String?           @map("telegram_username") @db.VarChar(64)
+  status                   IntegrationStatus @default(PENDING)
+  encryptedTokenCiphertext String            @map("encrypted_token_ciphertext") @db.Text
+  tokenKeyVersion          String?           @map("token_key_version") @db.VarChar(100)
+  createdAt                DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  revokedAt                DateTime?         @map("revoked_at") @db.Timestamptz(3)
+
+  workspace Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User           @relation("BotConnectionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  chats     TelegramChat[]
+
+  @@unique([workspaceId, telegramBotId])
+  @@unique([id, workspaceId])
+  @@index([workspaceId, status])
+  @@index([createdByUserId])
+  @@map("telegram_bot_connections")
+}
+
+model TelegramChat {
+  id                    String   @id @default(uuid()) @db.Uuid
+  workspaceId           String   @map("workspace_id") @db.Uuid
+  telegramBotConnectionId String? @map("telegram_bot_connection_id") @db.Uuid
+  telegramChatId        String   @map("telegram_chat_id") @db.VarChar(32)
+  chatType              String   @map("chat_type") @db.VarChar(32)
+  title                 String?  @db.VarChar(255)
+  username              String?  @db.VarChar(64)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lastSeenAt            DateTime? @map("last_seen_at") @db.Timestamptz(3)
+
+  workspace     Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  botConnection TelegramBotConnection? @relation(fields: [telegramBotConnectionId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+
+  @@unique([workspaceId, telegramBotConnectionId, telegramChatId])
+  @@index([workspaceId, telegramChatId])
+  @@index([telegramBotConnectionId])
+  @@map("telegram_chats")
+}
+
+model Task {
+  id          String       @id @default(uuid()) @db.Uuid
+  workspaceId String       @map("workspace_id") @db.Uuid
+  creatorId   String       @map("creator_id") @db.Uuid
+  title       String       @db.VarChar(200)
+  description String?      @db.Text
+  status      TaskStatus   @default(TODO)
+  priority    TaskPriority @default(MEDIUM)
+  dueAt       DateTime?    @map("due_at") @db.Timestamptz(3)
+  completedAt DateTime?    @map("completed_at") @db.Timestamptz(3)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  creator   User       @relation("TaskCreator", fields: [creatorId], references: [id], onDelete: Restrict)
+  reminders Reminder[]
+
+  @@unique([id, workspaceId])
+  @@index([workspaceId, status, dueAt])
+  @@index([workspaceId, creatorId])
+  @@map("tasks")
+}
+
+model Reminder {
+  id          String         @id @default(uuid()) @db.Uuid
+  workspaceId String         @map("workspace_id") @db.Uuid
+  creatorId   String         @map("creator_id") @db.Uuid
+  taskId      String?        @map("task_id") @db.Uuid
+  title       String         @db.VarChar(200)
+  scheduledAt DateTime       @map("scheduled_at") @db.Timestamptz(3)
+  status      ReminderStatus @default(SCHEDULED)
+  sentAt      DateTime?      @map("sent_at") @db.Timestamptz(3)
+  failureReason String?      @map("failure_reason") @db.Text
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  creator   User      @relation("ReminderCreator", fields: [creatorId], references: [id], onDelete: Restrict)
+  task      Task?     @relation(fields: [taskId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+
+  @@index([workspaceId, status, scheduledAt])
+  @@index([workspaceId, taskId])
+  @@index([workspaceId, creatorId])
+  @@map("reminders")
+}
+
+model MemoryItem {
+  id          String           @id @default(uuid()) @db.Uuid
+  workspaceId String           @map("workspace_id") @db.Uuid
+  creatorId   String           @map("creator_id") @db.Uuid
+  type        MemoryType
+  content     String           @db.Text
+  sensitivity SensitivityLevel @default(INTERNAL)
+  source      String           @db.VarChar(500)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime?        @map("deleted_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  creator   User      @relation("MemoryItemCreator", fields: [creatorId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, type, deletedAt])
+  @@index([workspaceId, creatorId])
+  @@map("memory_items")
+}
+
+model ActionProposal {
+  id                String               @id @default(uuid()) @db.Uuid
+  workspaceId       String               @map("workspace_id") @db.Uuid
+  proposedByType    ProposedByType       @map("proposed_by_type")
+  proposedByUserId  String?              @map("proposed_by_user_id") @db.Uuid
+  actionType        String               @map("action_type") @db.VarChar(200)
+  title             String               @db.VarChar(200)
+  summary           String               @db.Text
+  payload           Json
+  riskLevel         RiskLevel            @map("risk_level")
+  status            ActionProposalStatus @default(DRAFT)
+  requiresApproval  Boolean              @map("requires_approval")
+  approvedByUserId  String?              @map("approved_by_user_id") @db.Uuid
+  approvedAt        DateTime?            @map("approved_at") @db.Timestamptz(3)
+  rejectedByUserId  String?              @map("rejected_by_user_id") @db.Uuid
+  rejectedAt        DateTime?            @map("rejected_at") @db.Timestamptz(3)
+  executedAt        DateTime?            @map("executed_at") @db.Timestamptz(3)
+  failedAt          DateTime?            @map("failed_at") @db.Timestamptz(3)
+  failureReason     String?              @map("failure_reason") @db.Text
+  version           Int                  @default(1)
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  proposedByUser User?     @relation("ProposalUser", fields: [proposedByUserId], references: [id], onDelete: Restrict)
+  approvedByUser User?     @relation("ProposalApprover", fields: [approvedByUserId], references: [id], onDelete: Restrict)
+  rejectedByUser User?     @relation("ProposalRejector", fields: [rejectedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, status, createdAt])
+  @@index([workspaceId, actionType])
+  @@index([proposedByUserId])
+  @@index([approvedByUserId])
+  @@index([rejectedByUserId])
+  @@map("action_proposals")
+}
+
+model AuditEvent {
+  id          String     @id @default(uuid()) @db.Uuid
+  workspaceId String     @map("workspace_id") @db.Uuid
+  actorType   ActorType  @map("actor_type")
+  actorUserId String?    @map("actor_user_id") @db.Uuid
+  eventType   String     @map("event_type") @db.VarChar(200)
+  entityType  String?    @map("entity_type") @db.VarChar(100)
+  entityId    String?    @map("entity_id") @db.Uuid
+  riskLevel   RiskLevel? @map("risk_level")
+  metadata    Json
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actorUser User?     @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, eventType, createdAt])
+  @@index([workspaceId, entityType, entityId])
+  @@index([actorUserId, createdAt])
+  @@map("audit_events")
+}
+
+model IntegrationConnection {
+  id                            String              @id @default(uuid()) @db.Uuid
+  workspaceId                   String              @map("workspace_id") @db.Uuid
+  createdByUserId               String              @map("created_by_user_id") @db.Uuid
+  provider                      IntegrationProvider
+  status                        IntegrationStatus   @default(PENDING)
+  displayName                   String              @map("display_name") @db.VarChar(200)
+  scopes                        String[]
+  metadata                      Json
+  encryptedCredentialCiphertext String?             @map("encrypted_credential_ciphertext") @db.Text
+  credentialKeyVersion          String?             @map("credential_key_version") @db.VarChar(100)
+  createdAt                     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                     DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  revokedAt                     DateTime?           @map("revoked_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User      @relation("IntegrationCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, provider, status])
+  @@index([createdByUserId])
+  @@map("integration_connections")
+}
+
+model UsageEvent {
+  id          String         @id @default(uuid()) @db.Uuid
+  workspaceId String         @map("workspace_id") @db.Uuid
+  userId      String?        @map("user_id") @db.Uuid
+  type        UsageEventType
+  quantity    Decimal        @db.Decimal(20, 6)
+  metadata    Json
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, type, createdAt])
+  @@index([userId, createdAt])
+  @@map("usage_events")
+}

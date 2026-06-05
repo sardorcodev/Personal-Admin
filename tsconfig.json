@@ -1,0 +1,17 @@
+{
+  "extends": "./packages/config/tsconfig/base.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": [],
+  "references": [
+    { "path": "./apps/api" },
+    { "path": "./apps/web" },
+    { "path": "./apps/worker" },
+    { "path": "./packages/ai-core" },
+    { "path": "./packages/db" },
+    { "path": "./packages/security" },
+    { "path": "./packages/shared" },
+    { "path": "./packages/telegram" }
+  ]
+}
